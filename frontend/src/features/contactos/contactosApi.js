@@ -1,4 +1,4 @@
-const API_URL = 'https://agenda-app-sf2i.onrender.com'
+const API_URL = import.meta.env.VITE_API_URL
 
 export async function crearContacto(contacto) {
   const respuesta = await fetch(`${API_URL}/contactos`, {
