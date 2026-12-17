@@ -7,7 +7,6 @@ import models
 import schemas
 from database import engine, SessionLocal, Base
 
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
