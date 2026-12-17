@@ -5,10 +5,12 @@ from sqlalchemy.orm import Session
 from typing import Optional, List
 import models
 import schemas
+import auth_routes
 from database import engine, SessionLocal, Base
 
 
 app = FastAPI()
+app.include_router(auth_routes.router)
 
 origenes = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 
