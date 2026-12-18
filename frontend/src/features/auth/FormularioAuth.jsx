@@ -1,0 +1,63 @@
+import { useState } from 'react'
+import { iniciarSesion, registrarse } from './authApi'
+
+function FormularioAuth({ alEntrar }) {
+  const [esRegistro, setEsRegistro] = useState(false)
+  const [nombre, setNombre] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  const manejarEnvio = async (e) => {
+    e.preventDefault()
+    setError('')
+    setEnviando(true)
+    try {
+      if (esRegistro) {
+        await registrarse(nombre, email, password)
+      } else {
+        await iniciarSesion(email, password)
+      }
+      alEntrar()
+    } catch (err) {
+      setError(err.message)
+      setEnviando(false)
+    }
+  }
+
+  const cambiarModo = () => {
+    setEsRegistro(!esRegistro)
+    setError('')
+  }
+
+  return (
+    <form onSubmit={manejarEnvio}>
+      <h2>{esRegistro ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
+
+      {esRegistro && (
+        <input placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
+      )}
+      <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <input
+        type="password"
+        placeholder="Contraseña"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        minLength={esRegistro ? 8 : undefined}
+        required
+      />
+
+      {error && <p role="alert">{error}</p>}
+
+      <button type="submit" disabled={enviando}>
+        {enviando ? 'Enviando...' : esRegistro ? 'Registrarme' : 'Entrar'}
+      </button>
+      <button type="button" onClick={cambiarModo}>
+        {esRegistro ? 'Ya tengo cuenta' : 'Quiero registrarme'}
+      </button>
+    </form>
+  )
+}
+
+export default FormularioAuth

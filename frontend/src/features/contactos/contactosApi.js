@@ -1,46 +1,47 @@
+import { obtenerToken, cerrarSesion } from '../auth/authApi'
+
 const API_URL = import.meta.env.VITE_API_URL
 
-export async function crearContacto(contacto) {
-  const respuesta = await fetch(`${API_URL}/contactos`, {
+async function pedir(ruta, mensajeError, opciones = {}) {
+  const respuesta = await fetch(`${API_URL}${ruta}`, {
+    ...opciones,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${obtenerToken()}`,
+    },
+  })
+
+  // Token vencido o inválido: se cierra la sesión y se recarga la página
+  if (respuesta.status === 401) {
+    cerrarSesion()
+    window.location.reload()
+  }
+
+  if (!respuesta.ok) {
+    throw new Error(mensajeError)
+  }
+  return respuesta.json()
+}
+
+export function crearContacto(contacto) {
+  return pedir('/contactos', 'No se pudo crear el contacto', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(contacto),
   })
-  if (!respuesta.ok) {
-    throw new Error('No se pudo crear el contacto')
-  }
-  return respuesta.json()
 }
 
-export async function buscarContactos(nombre = '') {
-  const url = nombre
-    ? `${API_URL}/contactos?nombre=${encodeURIComponent(nombre)}`
-    : `${API_URL}/contactos`
-  const respuesta = await fetch(url)
-  if (!respuesta.ok) {
-    throw new Error('No se pudieron buscar los contactos')
-  }
-  return respuesta.json()
+export function buscarContactos(nombre = '') {
+  const ruta = nombre ? `/contactos?nombre=${encodeURIComponent(nombre)}` : '/contactos'
+  return pedir(ruta, 'No se pudieron buscar los contactos')
 }
 
-export async function eliminarContacto(id) {
-  const respuesta = await fetch(`${API_URL}/contactos/${id}`, {
-    method: 'DELETE',
-  })
-  if (!respuesta.ok) {
-    throw new Error('No se pudo eliminar el contacto')
-  }
-  return respuesta.json()
+export function eliminarContacto(id) {
+  return pedir(`/contactos/${id}`, 'No se pudo eliminar el contacto', { method: 'DELETE' })
 }
 
-export async function editarContacto(id, cambios) {
-  const respuesta = await fetch(`${API_URL}/contactos/${id}`, {
+export function editarContacto(id, cambios) {
+  return pedir(`/contactos/${id}`, 'No se pudo editar el contacto', {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(cambios),
   })
-  if (!respuesta.ok) {
-    throw new Error('No se pudo editar el contacto')
-  }
-  return respuesta.json()
 }
