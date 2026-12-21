@@ -1,0 +1,4 @@
+# Dependencias de desarrollo para tests (no van a producción).
+-r requirements.txt
+pytest==9.0.2
+httpx==0.28.1
