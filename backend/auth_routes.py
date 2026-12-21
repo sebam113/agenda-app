@@ -8,8 +8,10 @@ from auth import (
     crear_token, get_current_user, get_db,
     hashear_password, verificar_password,
 )
+from login_limiter import LimitadorLogin
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+limitador = LimitadorLogin()
 
 
 class RegistroIn(BaseModel):
@@ -47,13 +49,22 @@ def registro(datos: RegistroIn, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenOut)
 def login(datos: LoginIn, db: Session = Depends(get_db)):
     email = datos.email.strip().lower()
+    espera = limitador.segundos_de_bloqueo(email)
+    if espera is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiados intentos de inicio de sesión. Probá de nuevo más tarde.",
+            headers={"Retry-After": str(espera)},
+        )
     usuario = db.query(models.Usuario).filter(models.Usuario.email == email).first()
     if (
         usuario is None
         or usuario.password_hash is None
         or not verificar_password(datos.password, usuario.password_hash)
     ):
+        limitador.registrar_fallo(email)
         raise HTTPException(status_code=401, detail="Email o contraseña incorrectos")
+    limitador.limpiar(email)
     return TokenOut(access_token=crear_token(usuario.id))
 
 

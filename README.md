@@ -51,6 +51,22 @@ Notas:
 - Los endpoints protegidos esperan el header `Authorization: Bearer <token>`; un token inválido o vencido responde `401`.
 - `404` cuando el contacto no existe o pertenece a otro usuario.
 - La documentación interactiva (Swagger) está en `/docs`.
+- `/auth/login` limita a 5 intentos fallidos por email en una ventana de 15 minutos; superado el límite responde `429` con el header `Retry-After`.
+
+## 🔐 Seguridad
+
+### Token JWT en `localStorage`
+
+Hoy el frontend guarda el token en `localStorage` (clave `token`, ver `frontend/src/features/auth/authApi.js`) y lo envía como `Bearer` en cada request.
+
+- **Riesgo:** cualquier vulnerabilidad XSS puede leer `localStorage` y robar el token. El token vale hasta 24 horas y no hay mecanismo de revocación, así que un token robado sirve hasta que vence.
+- **Mitigaciones actuales:** React escapa el texto que renderiza (no se usa `dangerouslySetInnerHTML`), "Cerrar sesión" borra el token, y el vencimiento está acotado a 24 horas.
+- **Recomendación a futuro (fuera de esta etapa):** mover el token a una cookie `HttpOnly`, `Secure` y `SameSite` (o implementar refresh tokens con rotación) y agregar una Content Security Policy.
+- Esta etapa solo documenta el riesgo; no cambia dónde se guarda el token.
+
+### Clave de los tokens
+
+`JWT_SECRET` debe tener al menos 32 caracteres. Si falta o es más corto, el backend no arranca (falla al importar `auth.py` con un error explícito).
 
 ## 🛠️ Stack tecnológico
 
@@ -151,7 +167,7 @@ Solo nombres (los valores no se versionan):
 | Variable | Dónde se usa | Para qué |
 | --- | --- | --- |
 | `DATABASE_URL` | backend | Conexión a PostgreSQL (app y migraciones de Alembic). |
-| `JWT_SECRET` | backend | Clave con la que se firman y validan los tokens. |
+| `JWT_SECRET` | backend | Clave con la que se firman y validan los tokens. Mínimo 32 caracteres; el backend no arranca si falta o es más corta. |
 | `CORS_ORIGINS` | backend | Orígenes permitidos por CORS, separados por coma. |
 | `VITE_API_URL` | frontend | URL base de la API que consume el frontend. |
 
