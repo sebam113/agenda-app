@@ -23,9 +23,9 @@ Checklist de etapas para evolucionar Agenda-App. Una tarea por vez, cada una en 
 
 ## Etapa 3 — Endurecer autenticación
 
-- [ ] Limitar intentos de login.
-- [ ] No arrancar si falta `JWT_SECRET` o es demasiado corto.
-- [ ] Documentar el riesgo de guardar el token en `localStorage`.
+- [x] Limitar intentos de login.
+- [x] No arrancar si falta `JWT_SECRET` o es demasiado corto.
+- [x] Documentar el riesgo de guardar el token en `localStorage`.
 
 ## Etapa 4 — UX del frontend y lint
 

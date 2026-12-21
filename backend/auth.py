@@ -10,9 +10,22 @@ from sqlalchemy.orm import Session
 from database import SessionLocal
 import models
 
-JWT_SECRET = os.getenv("JWT_SECRET")
 JWT_ALGORITHM = "HS256"
 TOKEN_MINUTOS = 60 * 24
+JWT_SECRET_MIN_LEN = 32
+
+
+def cargar_jwt_secret() -> str:
+    secreto = os.getenv("JWT_SECRET")
+    if secreto is None or len(secreto.strip()) < JWT_SECRET_MIN_LEN:
+        raise RuntimeError(
+            "JWT_SECRET no está definido o es demasiado corto "
+            f"(mínimo {JWT_SECRET_MIN_LEN} caracteres)"
+        )
+    return secreto
+
+
+JWT_SECRET = cargar_jwt_secret()
 
 bearer = HTTPBearer()
 
