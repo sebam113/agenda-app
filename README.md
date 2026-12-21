@@ -1,8 +1,8 @@
 # Agenda-App
 
-Proyecto fullstack de aprendizaje y portfolio, construido para dominar el ciclo completo de desarrollo: backend, frontend, base de datos y despliegue en producción.
+Proyecto fullstack de aprendizaje y portfolio: una agenda de contactos multiusuario con autenticación propia. Backend en FastAPI + PostgreSQL, frontend en React + Vite.
 
-El caso de uso actual es una agenda de contactos (CRUD), pero el dominio es intercambiable a propósito: el objetivo final es evolucionar hacia un sistema genérico reutilizable (agenda de turnos, clientes, socios, etc. — aplicable a un gimnasio, una barbería, una empresa de construcción, un supermercado) con autenticación, roles de administrador/usuario y CRUD completo.
+El caso de uso es una agenda de contactos (CRUD), pero el dominio es intercambiable a propósito: el objetivo es evolucionar hacia un sistema genérico reutilizable (turnos, clientes, socios) manteniendo la misma base de autenticación, usuarios y datos aislados por usuario.
 
 ## 🔗 Demo
 
@@ -12,89 +12,162 @@ El caso de uso actual es una agenda de contactos (CRUD), pero el dominio es inte
 
 > ⚠️ El backend está en el free tier de Render, que "duerme" tras 15 min de inactividad. El primer request puede tardar 30-50 segundos en responder mientras el servidor arranca — no es un bug.
 
+## ✅ Funcionalidades
+
+Autenticación:
+
+- Registro de usuario con nombre, email y contraseña (`POST /auth/registro`). Devuelve un token.
+- Login con email y contraseña (`POST /auth/login`). Devuelve un token.
+- Cierre de sesión en el frontend (se descarta el token guardado en el navegador).
+- Consulta del usuario autenticado (`GET /auth/me`).
+- Contraseñas hasheadas con bcrypt (nunca se guardan en texto plano).
+- Token JWT firmado con HS256 y vencimiento de 24 horas.
+
+Contactos (siempre acotados al usuario autenticado):
+
+- Crear contacto (`POST /contactos`).
+- Listar y buscar contactos por nombre (`GET /contactos?nombre=`).
+- Actualizar contacto completo (`PUT /contactos/{id}`).
+- Actualizar contacto parcial (`PATCH /contactos/{id}`).
+- Eliminar contacto (`DELETE /contactos/{id}`).
+
+Cada usuario solo puede ver, editar y borrar sus propios contactos: las consultas se filtran por `usuario_id` y un id ajeno responde `404`.
+
+## 🔐 Endpoints
+
+| Método | Ruta | Auth | Descripción |
+| --- | --- | --- | --- |
+| `POST` | `/auth/registro` | No | Crea un usuario. Responde `201` con `{ access_token, token_type }`. `409` si el email ya existe. |
+| `POST` | `/auth/login` | No | Valida email y contraseña. Responde `{ access_token, token_type }`. `401` si son incorrectos. |
+| `GET` | `/auth/me` | Bearer | Devuelve `{ id, nombre, email }` del usuario del token. |
+| `POST` | `/contactos` | Bearer | Crea un contacto asociado al usuario. |
+| `GET` | `/contactos` | Bearer | Lista los contactos del usuario. Acepta `?nombre=` para buscar por coincidencia parcial. |
+| `PUT` | `/contactos/{id}` | Bearer | Reemplaza todos los campos del contacto (`nombre`, `email`, `telefono`, `nota`). |
+| `PATCH` | `/contactos/{id}` | Bearer | Modifica solo los campos enviados. |
+| `DELETE` | `/contactos/{id}` | Bearer | Elimina el contacto. Responde `{ "mensaje": "Contacto eliminado" }`. |
+
+Notas:
+
+- Los endpoints protegidos esperan el header `Authorization: Bearer <token>`; un token inválido o vencido responde `401`.
+- `404` cuando el contacto no existe o pertenece a otro usuario.
+- La documentación interactiva (Swagger) está en `/docs`.
+
 ## 🛠️ Stack tecnológico
 
 **Backend**
-- FastAPI (Python) — framework de API
+
+- FastAPI (Python) — framework de la API
 - SQLAlchemy — ORM
 - Pydantic — validación de datos (schemas)
+- Alembic — migraciones de base de datos
+- bcrypt — hash de contraseñas
+- PyJWT — emisión y validación de tokens
+- psycopg2 — driver de PostgreSQL
+- python-dotenv — carga de variables de entorno
+- uvicorn — servidor ASGI
 
 **Frontend**
+
 - React 19
 - Vite — bundler / dev server
+- ESLint — linting
 
 **Base de datos**
+
 - PostgreSQL (hosteado en [Neon](https://neon.tech), free tier)
 
 **Infraestructura / Despliegue**
+
 - Backend desplegado en [Render](https://render.com) (free tier)
 - Frontend desplegado en [Vercel](https://vercel.com) (free tier)
-- Despliegue automático (auto-deploy) al hacer push a `main`
-- Entorno de desarrollo local containerizado con Docker
-
-## ✅ Funcionalidades actuales
-
-CRUD de contactos:
-
-- [x] Crear contacto (`POST /contactos`)
-- [x] Listar / buscar contactos (`GET /contactos`)
-- [x] Actualizar contacto completo (`PUT /contactos/{id}`)
-- [ ] Actualizar contacto parcial (`PATCH /contactos/{id}`) — en desarrollo
-- [ ] Eliminar contacto (`DELETE /contactos/{id}`) — pendiente
-
-## 💻 Cómo correrlo localmente
-
-Requisitos: Docker Desktop instalado.
-
-```bash
-# 1. Clonar el repo
-git clone https://github.com/sebam113/agenda-app.git
-cd agenda-app
-
-# 2. Crear el archivo .env en /backend con las credenciales de la base de datos
-# (ver .env.example si existe, o pedir las credenciales de Neon)
-
-# 3. Levantar todo con Docker Compose
-docker compose up
-```
-
-Esto levanta:
-- Backend en `http://localhost:8000`
-- Frontend en `http://localhost:5173`
+- Entorno de desarrollo local containerizado con Docker Compose
 
 ## 📁 Estructura del proyecto
 
 ```
 agenda-app/
 ├── backend/
-│   ├── main.py         # Endpoints de la API
-│   ├── models.py        # Modelos de SQLAlchemy (tabla contactos)
-│   ├── schemas.py        # Schemas de Pydantic (validación)
-│   └── database.py       # Conexión a la base de datos
+│   ├── main.py            # App FastAPI: CORS y endpoints de /contactos
+│   ├── auth.py            # Hash bcrypt, creación/validación de JWT, get_db, get_current_user
+│   ├── auth_routes.py     # Router /auth: registro, login, me
+│   ├── models.py          # Modelos SQLAlchemy: usuarios y contactos
+│   ├── schemas.py         # Schemas Pydantic de contactos (create/update/patch/response)
+│   ├── database.py        # Engine y sesión de SQLAlchemy
+│   ├── alembic.ini        # Configuración de Alembic
+│   ├── alembic/
+│   │   ├── env.py
+│   │   └── versions/      # Migraciones (usuarios + usuario_id en contactos)
+│   ├── requirements.txt
+│   └── Dockerfile
 ├── frontend/
-│   └── src/
-│       ├── App.jsx
-│       ├── components/    # Piezas genéricas (Hero, Footer, etc.)
-│       └── features/
-│           └── contactos/  # Todo lo relacionado al dominio "contactos"
-│               ├── ContactosPage.jsx (o similar)
-│               └── contactosApi.js  # Fetch logic, aislado por dominio
+│   ├── src/
+│   │   ├── App.jsx        # Sesión y composición de la página
+│   │   ├── main.jsx
+│   │   ├── components/    # Piezas genéricas (Hero, Sobre)
+│   │   └── features/
+│   │       ├── auth/      # FormularioAuth.jsx + authApi.js (login/registro/token)
+│   │       └── contactos/ # FormularioContacto, BuscadorContactos + contactosApi.js
+│   ├── package.json
+│   └── Dockerfile
 └── docker-compose.yml
 ```
 
-El frontend está organizado por **features de dominio** (no por tipo de archivo): cada dominio tiene sus componentes y su propia lógica de conexión a la API, aislados de otros dominios. Esto facilita agregar nuevos dominios (ej. "turnos", "usuarios") sin tocar el código existente.
+El frontend está organizado por **features de dominio** (no por tipo de archivo): cada dominio tiene sus componentes y su propia lógica de conexión a la API (`*Api.js`), aislados de otros dominios. Eso permite agregar nuevos dominios sin tocar el código existente.
+
+## 💻 Cómo correrlo localmente
+
+Requisitos: Docker instalado.
+
+```bash
+# 1. Clonar el repo
+git clone https://github.com/sebam113/agenda-app.git
+cd agenda-app
+
+# 2. Crear backend/.env con las variables de entorno del backend
+#    (DATABASE_URL, JWT_SECRET y CORS_ORIGINS=http://localhost:5173; ver la sección de variables más abajo)
+
+# 3. Crear frontend/.env.local con VITE_API_URL apuntando a la API local
+#    (por ejemplo, http://localhost:8000)
+
+# 4. Levantar backend y frontend
+docker compose up
+
+# 5. En otra terminal, aplicar las migraciones de la base de datos
+#    (hoy las migraciones requieren que la tabla contactos ya exista)
+docker compose exec backend alembic upgrade head
+```
+
+Queda disponible:
+
+- Backend en `http://localhost:8000` (Swagger en `http://localhost:8000/docs`)
+- Frontend en `http://localhost:5173`
+
+`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+
+## 🔑 Variables de entorno
+
+Solo nombres (los valores no se versionan):
+
+| Variable | Dónde se usa | Para qué |
+| --- | --- | --- |
+| `DATABASE_URL` | backend | Conexión a PostgreSQL (app y migraciones de Alembic). |
+| `JWT_SECRET` | backend | Clave con la que se firman y validan los tokens. |
+| `CORS_ORIGINS` | backend | Orígenes permitidos por CORS, separados por coma. |
+| `VITE_API_URL` | frontend | URL base de la API que consume el frontend. |
 
 ## 🗺️ Roadmap
 
-Orden de próximos pasos:
+El plan de trabajo detallado, por etapas y en formato checklist, está en **[docs/PLAN.md](docs/PLAN.md)**.
 
-1. Completar CRUD: `PATCH` y `DELETE` de contactos
-2. Migrar `API_URL` hardcodeado a variable de entorno (`VITE_API_URL`) en el frontend
-3. Adoptar Alembic para migraciones de base de datos
-4. Autenticación propia (registro/login, hash con bcrypt, JWT)
-5. Roles de administrador/usuario
-6. Recuperación de cuenta (token temporal por email)
-7. OAuth (Google/GitHub)
+Resumen de etapas:
+
+0. Documentación de reglas de trabajo (`AGENTS.md`) y verificación del entorno de base de datos.
+1. Tests automatizados (pytest) y CI en GitHub Actions (tests, lint y build).
+2. Validaciones de entrada (contraseña, email, nombre, largos máximos, `PATCH` con `null`).
+3. Endurecimiento de autenticación (intentos de login, arranque sin `JWT_SECRET`, riesgo del token en `localStorage`).
+4. Mejoras de UX en el frontend (errores claros, confirmación de borrado, cancelar edición).
+5. Higiene del proyecto (`npm audit fix`, `.env.example`, revisión de despliegue).
+6. Funcionalidades nuevas (orden y paginación, Google OAuth, recuperación por email).
 
 ## 📚 Aprendizajes del proyecto
 
@@ -104,7 +177,8 @@ Algunos aprendizajes clave durante el desarrollo:
 - Nunca commitear `.env` ni entornos virtuales; si algo se trackeó por error, `.gitignore` no lo cubre retroactivamente.
 - El comportamiento de "app dormida" en el free tier de Render es esperado, no un error.
 - La importancia de separar la lógica de fetch por dominio (`*Api.js`) para mantener el frontend escalable.
+- Filtrar por `usuario_id` en cada consulta es lo que hace que la agenda sea realmente multiusuario.
 
 ## 🤝 Sobre este proyecto
 
-Este proyecto es parte de mi proceso de aprendizaje autodidacta en desarrollo backend, con orientación a ciberseguridad. Está en desarrollo activo — la meta es seguir evolucionándolo con autenticación, roles y funcionalidades más avanzadas.
+Este proyecto es parte de mi proceso de aprendizaje autodidacta en desarrollo backend, con orientación a ciberseguridad. La autenticación propia (registro, login con JWT y bcrypt) y el aislamiento de datos por usuario ya están implementados; el trabajo pendiente está detallado en el [roadmap](#️-roadmap).
