@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 import models
+import schemas
 from auth import (
     crear_token, get_current_user, get_db,
     hashear_password, verificar_password,
@@ -12,14 +13,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class RegistroIn(BaseModel):
-    nombre: str = Field(min_length=1, max_length=100)
-    email: str = Field(max_length=150)
-    password: str = Field(min_length=8, max_length=72)
+    nombre: schemas.Nombre
+    email: schemas.Email
+    password: schemas.PasswordRegistro
 
 
 class LoginIn(BaseModel):
-    email: str
-    password: str
+    email: schemas.EmailLogin
+    password: schemas.PasswordLogin
 
 
 class TokenOut(BaseModel):
