@@ -11,8 +11,8 @@ def test_cada_usuario_lista_solo_sus_contactos(client, registrarse, auth_headers
     client.post("/contactos", json=CONTACTO_A, headers=auth_headers(token_a))
     client.post("/contactos", json=CONTACTO_B, headers=auth_headers(token_b))
 
-    lista_a = client.get("/contactos", headers=auth_headers(token_a)).json()
-    lista_b = client.get("/contactos", headers=auth_headers(token_b)).json()
+    lista_a = client.get("/contactos", headers=auth_headers(token_a)).json()["items"]
+    lista_b = client.get("/contactos", headers=auth_headers(token_b)).json()["items"]
     assert [c["nombre"] for c in lista_a] == ["Contacto de A"]
     assert [c["nombre"] for c in lista_b] == ["Contacto de B"]
 
@@ -27,12 +27,12 @@ def test_busqueda_no_filtra_contactos_ajenos(client, registrarse, auth_headers):
     # A busca "Juan": solo debe ver el suyo
     resultado_a = client.get(
         "/contactos", params={"nombre": "Juan"}, headers=auth_headers(token_a)
-    ).json()
+    ).json()["items"]
     assert [c["nombre"] for c in resultado_a] == ["Juan Perez"]
 
     resultado_b = client.get(
         "/contactos", params={"nombre": "Juan"}, headers=auth_headers(token_b)
-    ).json()
+    ).json()["items"]
     assert [c["nombre"] for c in resultado_b] == ["Juan Gomez"]
 
 
@@ -48,7 +48,7 @@ def test_usuario_b_no_puede_ver_editar_ni_borrar_contacto_de_a(
     cid = creado["id"]
 
     # No aparece en el listado de B
-    assert client.get("/contactos", headers=headers_b).json() == []
+    assert client.get("/contactos", headers=headers_b).json()["items"] == []
 
     # B no puede modificarlo con PUT ni PATCH
     assert client.put(f"/contactos/{cid}", json=CONTACTO_B, headers=headers_b).status_code == 404
@@ -61,7 +61,7 @@ def test_usuario_b_no_puede_ver_editar_ni_borrar_contacto_de_a(
     assert client.delete(f"/contactos/{cid}", headers=headers_b).status_code == 404
 
     # El contacto de A sigue intacto
-    lista_a = client.get("/contactos", headers=headers_a).json()
+    lista_a = client.get("/contactos", headers=headers_a).json()["items"]
     assert len(lista_a) == 1
     assert lista_a[0] == creado
 
@@ -91,4 +91,4 @@ def test_ids_de_otro_usuario_no_revelan_existencia(client, registrarse, auth_hea
         assert client.patch(f"/contactos/{cid}", json={"nombre": "X"}, headers=headers_b).status_code == 404
 
     # A conserva sus 3 contactos sin cambios
-    assert len(client.get("/contactos", headers=headers_a).json()) == 3
+    assert len(client.get("/contactos", headers=headers_a).json()["items"]) == 3

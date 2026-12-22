@@ -26,7 +26,7 @@ Autenticación:
 Contactos (siempre acotados al usuario autenticado):
 
 - Crear contacto (`POST /contactos`).
-- Listar y buscar contactos por nombre (`GET /contactos?nombre=`).
+- Listar, buscar, ordenar y paginar contactos (`GET /contactos`). Acepta `?nombre=`, `?orden=nombre|email|reciente`, `?direccion=asc|desc`, `?pagina=` y `?por_pagina=` (1 a 100, por defecto 20).
 - Actualizar contacto completo (`PUT /contactos/{id}`).
 - Actualizar contacto parcial (`PATCH /contactos/{id}`).
 - Eliminar contacto (`DELETE /contactos/{id}`).
@@ -41,7 +41,7 @@ Cada usuario solo puede ver, editar y borrar sus propios contactos: las consulta
 | `POST` | `/auth/login` | No | Valida email y contraseña. Responde `{ access_token, token_type }`. `401` si son incorrectos. |
 | `GET` | `/auth/me` | Bearer | Devuelve `{ id, nombre, email }` del usuario del token. |
 | `POST` | `/contactos` | Bearer | Crea un contacto asociado al usuario. |
-| `GET` | `/contactos` | Bearer | Lista los contactos del usuario. Acepta `?nombre=` para buscar por coincidencia parcial. |
+| `GET` | `/contactos` | Bearer | Lista los contactos del usuario en un envelope paginado `{ items, total, pagina, por_pagina, total_paginas }`. Acepta `?nombre=` (coincidencia parcial), `?orden=nombre\|email\|reciente`, `?direccion=asc\|desc`, `?pagina=` y `?por_pagina=` (1–100, por defecto 20). |
 | `PUT` | `/contactos/{id}` | Bearer | Reemplaza todos los campos del contacto (`nombre`, `email`, `telefono`, `nota`). |
 | `PATCH` | `/contactos/{id}` | Bearer | Modifica solo los campos enviados. |
 | `DELETE` | `/contactos/{id}` | Bearer | Elimina el contacto. Responde `{ "mensaje": "Contacto eliminado" }`. |

@@ -1,44 +1,83 @@
 import { useState, useEffect } from 'react'
 import { buscarContactos, eliminarContacto } from './contactosApi'
 
+const CRITERIOS_INICIALES = {
+  nombre: '',
+  orden: 'nombre',
+  direccion: 'asc',
+  pagina: 1,
+}
+
 function BuscadorContactos({ alEditar, alEliminar, version }) {
   const [nombre, setNombre] = useState('')
-  const [consulta, setConsulta] = useState({ filtro: '', orden: 0 })
-  const [contactos, setContactos] = useState([])
-  const [cargando, setCargando] = useState(true)
+  const [criterios, setCriterios] = useState(CRITERIOS_INICIALES)
+  const [resultado, setResultado] = useState(null)
+  const [recarga, setRecarga] = useState(0)
   const [error, setError] = useState('')
+
+  const clave = JSON.stringify({ ...criterios, version, recarga })
 
   useEffect(() => {
     let cancelado = false
-    async function cargar() {
-      try {
-        const datos = await buscarContactos(consulta.filtro)
-        if (!cancelado) {
-          setContactos(datos)
-          setError('')
+    const { nombre: filtro, orden, direccion, pagina } = criterios
+    const claveDeEstaPeticion = JSON.stringify({ ...criterios, version, recarga })
+
+    buscarContactos({ nombre: filtro, orden, direccion, pagina })
+      .then((datos) => {
+        if (cancelado) return
+        if (datos.total > 0 && pagina > datos.total_paginas) {
+          setCriterios((previos) => ({ ...previos, pagina: datos.total_paginas }))
+          return
         }
-      } catch (err) {
-        if (!cancelado) {
-          setContactos([])
-          setError(err?.message || 'No se pudieron buscar los contactos')
+        if (datos.total === 0 && pagina > 1) {
+          setCriterios((previos) => ({ ...previos, pagina: 1 }))
+          return
         }
-      } finally {
-        if (!cancelado) {
-          setCargando(false)
-        }
-      }
-    }
-    cargar()
+        setError('')
+        setResultado({ ...datos, clave: claveDeEstaPeticion })
+      })
+      .catch((fallo) => {
+        if (cancelado) return
+        setError(fallo?.message || 'No se pudieron cargar los contactos')
+        setResultado({
+          items: [],
+          total: 0,
+          pagina,
+          por_pagina: 20,
+          total_paginas: 0,
+          clave: claveDeEstaPeticion,
+        })
+      })
+
     return () => {
       cancelado = true
     }
-  }, [consulta, version])
+  }, [criterios, version, recarga])
 
   function manejarBusqueda(evento) {
     evento.preventDefault()
-    setCargando(true)
     setError('')
-    setConsulta((actual) => ({ filtro: nombre.trim(), orden: actual.orden + 1 }))
+    setCriterios((previos) => ({ ...previos, nombre, pagina: 1 }))
+  }
+
+  function manejarOrden(evento) {
+    const nuevoOrden = evento.target.value
+    setCriterios((previos) => {
+      let direccion = previos.direccion
+      if (nuevoOrden === 'reciente' && direccion === 'asc') direccion = 'desc'
+      if (nuevoOrden !== 'reciente' && previos.orden === 'reciente' && direccion === 'desc') {
+        direccion = 'asc'
+      }
+      return { ...previos, orden: nuevoOrden, direccion, pagina: 1 }
+    })
+  }
+
+  function manejarDireccion(evento) {
+    setCriterios((previos) => ({ ...previos, direccion: evento.target.value, pagina: 1 }))
+  }
+
+  function manejarPagina(nuevaPagina) {
+    setCriterios((previos) => ({ ...previos, pagina: nuevaPagina }))
   }
 
   async function manejarEliminar(contacto) {
@@ -51,8 +90,14 @@ function BuscadorContactos({ alEditar, alEliminar, version }) {
     setError('')
     try {
       await eliminarContacto(contacto.id)
-      setCargando(true)
-      alEliminar(contacto.id)
+      if (resultado?.items.length === 1 && criterios.pagina > 1) {
+        setCriterios((previos) => ({ ...previos, pagina: previos.pagina - 1 }))
+      }
+      if (alEliminar) {
+        alEliminar(contacto.id)
+      } else {
+        setRecarga((valor) => valor + 1)
+      }
     } catch (err) {
       setError(err?.message || 'No se pudo eliminar el contacto')
     }
@@ -62,8 +107,13 @@ function BuscadorContactos({ alEditar, alEliminar, version }) {
     alEditar(contacto)
     document
       .getElementById('formulario-contacto')
-      .scrollIntoView({ behavior: 'smooth' })
+      ?.scrollIntoView({ behavior: 'smooth' })
   }
+
+  const contactos = resultado?.items ?? []
+  const cargando = resultado?.clave !== clave
+  const pagina = resultado?.pagina ?? criterios.pagina
+  const totalPaginas = resultado?.total_paginas ?? 0
 
   return (
     <section className="buscador-contactos">
@@ -77,6 +127,24 @@ function BuscadorContactos({ alEditar, alEliminar, version }) {
         <button type="submit">Buscar</button>
       </form>
 
+      <div>
+        <label>
+          Ordenar por
+          <select value={criterios.orden} onChange={manejarOrden}>
+            <option value="nombre">Nombre</option>
+            <option value="email">Email</option>
+            <option value="reciente">Más recientes</option>
+          </select>
+        </label>
+        <label>
+          Dirección
+          <select value={criterios.direccion} onChange={manejarDireccion}>
+            <option value="asc">Ascendente</option>
+            <option value="desc">Descendente</option>
+          </select>
+        </label>
+      </div>
+
       {error && (
         <p className="mensaje mensaje-error" role="alert">
           {error}
@@ -84,6 +152,7 @@ function BuscadorContactos({ alEditar, alEliminar, version }) {
       )}
 
       {cargando && <p>Cargando...</p>}
+      {!cargando && !error && resultado && <p>{resultado.total} contactos</p>}
 
       {!cargando && !error && contactos.length === 0 && (
         <p>No se encontraron contactos.</p>
@@ -99,6 +168,20 @@ function BuscadorContactos({ alEditar, alEliminar, version }) {
           </li>
         ))}
       </ul>
+
+      {resultado && totalPaginas > 1 && (
+        <div>
+          <button disabled={pagina <= 1} onClick={() => manejarPagina(pagina - 1)}>
+            Anterior
+          </button>
+          <span>
+            Página {pagina} de {totalPaginas}
+          </span>
+          <button disabled={pagina >= totalPaginas} onClick={() => manejarPagina(pagina + 1)}>
+            Siguiente
+          </button>
+        </div>
+      )}
     </section>
   )
 }

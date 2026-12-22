@@ -48,9 +48,21 @@ export function crearContacto(contacto) {
   })
 }
 
-export function buscarContactos(nombre = '') {
-  const ruta = nombre ? `/contactos?nombre=${encodeURIComponent(nombre)}` : '/contactos'
-  return pedir(ruta, 'No se pudieron buscar los contactos')
+export function buscarContactos({
+  nombre = '',
+  orden = 'nombre',
+  direccion,
+  pagina = 1,
+  porPagina = 20,
+} = {}) {
+  const params = new URLSearchParams({
+    orden,
+    pagina: String(pagina),
+    por_pagina: String(porPagina),
+  })
+  if (nombre.trim()) params.set('nombre', nombre.trim())
+  if (direccion) params.set('direccion', direccion)
+  return pedir(`/contactos?${params}`, 'No se pudieron buscar los contactos')
 }
 
 export function eliminarContacto(id) {
