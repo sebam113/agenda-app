@@ -147,7 +147,7 @@ def test_contacto_email_se_valida_en_post_put_patch(client, registrarse, auth_he
     )
 
     # No se modificó nada
-    assert client.get("/contactos", headers=headers).json() == [creado]
+    assert client.get("/contactos", headers=headers).json()["items"] == [creado]
 
 
 def test_registro_email_con_espacios_se_recorta(client):
@@ -285,7 +285,7 @@ def test_patch_rechaza_null_en_todos_los_campos(client, registrarse, auth_header
 
     resp = client.patch(f"/contactos/{cid}", json={campo: None}, headers=headers)
     assert resp.status_code == 422, campo
-    assert client.get("/contactos", headers=headers).json() == [creado]
+    assert client.get("/contactos", headers=headers).json()["items"] == [creado]
 
 
 def test_patch_vacio_es_no_op(client, registrarse, auth_headers):
@@ -324,7 +324,7 @@ def test_get_contactos_no_valida_filas_legacy(client, registrarse, auth_headers)
 
     resp = client.get("/contactos", headers=headers)
     assert resp.status_code == 200, resp.text
-    assert len(resp.json()) == 1
-    fila = resp.json()[0]
+    assert len(resp.json()["items"]) == 1
+    fila = resp.json()["items"][0]
     assert fila["email"] == "esto-no-es-un-email"
     assert fila["nota"] == "z" * 2500
