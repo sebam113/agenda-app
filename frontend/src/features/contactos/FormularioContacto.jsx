@@ -1,51 +1,59 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { crearContacto, editarContacto } from './contactosApi'
 
-function FormularioContacto({ contactoEnEdicion, alGuardar }) {
-  const [formulario, setFormulario] = useState({
-    nombre: '',
-    email: '',
-    telefono: '',
-    nota: '',
-  })
-  const [mensaje, setMensaje] = useState('')
+function valoresIniciales(contacto) {
+  return {
+    nombre: contacto?.nombre ?? '',
+    email: contacto?.email ?? '',
+    telefono: contacto?.telefono ?? '',
+    nota: contacto?.nota ?? '',
+  }
+}
 
-  useEffect(() => {
-    if (contactoEnEdicion) {
-      setFormulario({
-        nombre: contactoEnEdicion.nombre,
-        email: contactoEnEdicion.email,
-        telefono: contactoEnEdicion.telefono || '',
-        nota: contactoEnEdicion.nota || '',
-      })
-    }
-  }, [contactoEnEdicion])
+function FormularioContacto({
+  contactoEnEdicion,
+  alGuardar,
+  alCancelar,
+  alCambiarMensaje,
+  mensaje,
+}) {
+  const [formulario, setFormulario] = useState(() => valoresIniciales(contactoEnEdicion))
+  const [enviando, setEnviando] = useState(false)
 
   function manejarCambio(evento) {
     const { name, value } = evento.target
-    setFormulario({ ...formulario, [name]: value })
+    setFormulario((actual) => ({ ...actual, [name]: value }))
   }
 
   async function manejarEnvio(evento) {
     evento.preventDefault()
+    setEnviando(true)
+    alCambiarMensaje({ texto: '', tipo: '' })
     try {
-        if (contactoEnEdicion) {
+      if (contactoEnEdicion) {
         await editarContacto(contactoEnEdicion.id, formulario)
-        setMensaje('Contacto editado correctamente')
+        setFormulario(valoresIniciales(null))
+        alGuardar({ texto: 'Contacto editado correctamente', tipo: 'exito' })
       } else {
         await crearContacto(formulario)
-        setMensaje('Contacto guardado correctamente')
+        setFormulario(valoresIniciales(null))
+        alGuardar({ texto: 'Contacto guardado correctamente', tipo: 'exito' })
       }
-      setFormulario({ nombre: '', email: '', telefono: '', nota: '' })
-      alGuardar()
     } catch (error) {
-      setMensaje('Error al guardar el contacto')
+      alCambiarMensaje({
+        texto: error?.message || 'Error al guardar el contacto',
+        tipo: 'error',
+      })
+    } finally {
+      setEnviando(false)
     }
   }
 
+  const editando = Boolean(contactoEnEdicion)
+
   return (
-      <section className="formulario-contacto" id="formulario-contacto">
-      <h2>Agregar contacto</h2>
+    <section className="formulario-contacto" id="formulario-contacto">
+      <h2>{editando ? 'Editar contacto' : 'Agregar contacto'}</h2>
       <form onSubmit={manejarEnvio}>
         <input
           name="nombre"
@@ -73,9 +81,28 @@ function FormularioContacto({ contactoEnEdicion, alGuardar }) {
           value={formulario.nota}
           onChange={manejarCambio}
         />
-        <button type="submit">Guardar</button>
+        <button type="submit" disabled={enviando}>
+          {enviando ? 'Guardando...' : 'Guardar'}
+        </button>
+        {editando && (
+          <button
+            type="button"
+            className="boton-secundario"
+            onClick={alCancelar}
+            disabled={enviando}
+          >
+            Cancelar
+          </button>
+        )}
       </form>
-      {mensaje && <p>{mensaje}</p>}
+      {mensaje.texto && (
+        <p
+          className={`mensaje ${mensaje.tipo === 'error' ? 'mensaje-error' : 'mensaje-exito'}`}
+          role={mensaje.tipo === 'error' ? 'alert' : 'status'}
+        >
+          {mensaje.texto}
+        </p>
+      )}
     </section>
   )
 }
