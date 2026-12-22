@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { iniciarSesion, iniciarSesionGoogle, registrarse } from './authApi'
+import {
+  iniciarSesion,
+  iniciarSesionGoogle,
+  registrarse,
+  leerAvisoSesion,
+  limpiarAvisoSesion,
+} from './authApi'
 import './FormularioAuth.css'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
@@ -9,7 +15,7 @@ function FormularioAuth({ alEntrar }) {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(leerAvisoSesion)
   const [enviando, setEnviando] = useState(false)
   const [errorGoogle, setErrorGoogle] = useState('')
   const botonGoogle = useRef(null)
@@ -59,6 +65,10 @@ function FormularioAuth({ alEntrar }) {
       cancelado = true
       script?.removeEventListener('load', montarBoton)
     }
+  }, [])
+
+  useEffect(() => {
+    limpiarAvisoSesion()
   }, [])
 
   const manejarEnvio = async (e) => {

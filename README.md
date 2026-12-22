@@ -27,7 +27,7 @@ Autenticación:
 Contactos (siempre acotados al usuario autenticado):
 
 - Crear contacto (`POST /contactos`).
-- Listar y buscar contactos por nombre (`GET /contactos?nombre=`).
+- Listar, buscar, ordenar y paginar contactos (`GET /contactos`). Acepta `?nombre=`, `?orden=nombre|email|reciente`, `?direccion=asc|desc`, `?pagina=` y `?por_pagina=` (1 a 100, por defecto 20).
 - Actualizar contacto completo (`PUT /contactos/{id}`).
 - Actualizar contacto parcial (`PATCH /contactos/{id}`).
 - Eliminar contacto (`DELETE /contactos/{id}`).
@@ -43,7 +43,7 @@ Cada usuario solo puede ver, editar y borrar sus propios contactos: las consulta
 | `POST` | `/auth/google` | No | Recibe `{ credential }` (ID token de Google Identity Services) y responde `{ access_token, token_type }`. `401` si el token es inválido o el email no está verificado; `503` si falta `GOOGLE_CLIENT_ID`; `409` si el email ya está vinculado a otra cuenta de Google. |
 | `GET` | `/auth/me` | Bearer | Devuelve `{ id, nombre, email }` del usuario del token. |
 | `POST` | `/contactos` | Bearer | Crea un contacto asociado al usuario. |
-| `GET` | `/contactos` | Bearer | Lista los contactos del usuario. Acepta `?nombre=` para buscar por coincidencia parcial. |
+| `GET` | `/contactos` | Bearer | Lista los contactos del usuario en un envelope paginado `{ items, total, pagina, por_pagina, total_paginas }`. Acepta `?nombre=` (coincidencia parcial), `?orden=nombre\|email\|reciente`, `?direccion=asc\|desc`, `?pagina=` y `?por_pagina=` (1–100, por defecto 20). |
 | `PUT` | `/contactos/{id}` | Bearer | Reemplaza todos los campos del contacto (`nombre`, `email`, `telefono`, `nota`). |
 | `PATCH` | `/contactos/{id}` | Bearer | Modifica solo los campos enviados. |
 | `DELETE` | `/contactos/{id}` | Bearer | Elimina el contacto. Responde `{ "mensaje": "Contacto eliminado" }`. |
@@ -141,11 +141,11 @@ Requisitos: Docker instalado.
 git clone https://github.com/sebam113/agenda-app.git
 cd agenda-app
 
-# 2. Crear backend/.env con las variables de entorno del backend
-#    (DATABASE_URL, JWT_SECRET y CORS_ORIGINS=http://localhost:5173; ver la sección de variables más abajo)
+# 2. Crear backend/.env a partir del ejemplo y completar los valores
+cp backend/.env.example backend/.env
 
-# 3. Crear frontend/.env.local con VITE_API_URL apuntando a la API local
-#    (por ejemplo, http://localhost:8000)
+# 3. Crear frontend/.env.local a partir del ejemplo
+cp frontend/.env.example frontend/.env.local
 
 # 4. Levantar backend y frontend
 docker compose up
@@ -160,7 +160,9 @@ Queda disponible:
 - Backend en `http://localhost:8000` (Swagger en `http://localhost:8000/docs`)
 - Frontend en `http://localhost:5173`
 
-`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo; en ese entorno local el backend corre con recarga automática (`--reload`). La imagen (`backend/Dockerfile`) no usa `--reload`, que es solo para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+
+Despliegue en Render: el backend debe ejecutarse sin `--reload`. Si el servicio usa el `Dockerfile`, ya está cubierto; si en su lugar tiene un *Start Command* manual, verificá que sea `uvicorn main:app --host 0.0.0.0 --port $PORT` (sin `--reload`).
 
 ## 🔑 Variables de entorno
 

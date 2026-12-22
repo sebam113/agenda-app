@@ -89,3 +89,13 @@ class ContactoPatch(BaseModel):
                     "En PATCH no se admite null; campos: " + ", ".join(nulos)
                 )
         return datos
+
+
+class ContactosPagina(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[ContactoResponse]
+    total: int
+    pagina: int
+    por_pagina: int
+    total_paginas: int
