@@ -10,10 +10,11 @@ async function pedirToken(ruta, datos) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(datos),
   })
-  const cuerpo = await respuesta.json()
+  const cuerpo = await respuesta.json().catch(() => null)
 
   if (!respuesta.ok) {
-    const mensaje = typeof cuerpo.detail === 'string' ? cuerpo.detail : 'Revisá los datos ingresados'
+    const mensaje =
+      typeof cuerpo?.detail === 'string' ? cuerpo.detail : 'Revisá los datos ingresados'
     throw new Error(mensaje)
   }
 
@@ -22,3 +23,4 @@ async function pedirToken(ruta, datos) {
 
 export const iniciarSesion = (email, password) => pedirToken('login', { email, password })
 export const registrarse = (nombre, email, password) => pedirToken('registro', { nombre, email, password })
+export const iniciarSesionGoogle = (credential) => pedirToken('google', { credential })

@@ -18,6 +18,7 @@ Autenticación:
 
 - Registro de usuario con nombre, email y contraseña (`POST /auth/registro`). Devuelve un token.
 - Login con email y contraseña (`POST /auth/login`). Devuelve un token.
+- Login con Google (`POST /auth/google`): valida el ID token de Google Identity Services y devuelve un JWT propio. Si el email de Google ya tiene una cuenta local y está verificado, la vincula; si no existe, crea el usuario sin contraseña.
 - Cierre de sesión en el frontend (se descarta el token guardado en el navegador).
 - Consulta del usuario autenticado (`GET /auth/me`).
 - Contraseñas hasheadas con bcrypt (nunca se guardan en texto plano).
@@ -39,6 +40,7 @@ Cada usuario solo puede ver, editar y borrar sus propios contactos: las consulta
 | --- | --- | --- | --- |
 | `POST` | `/auth/registro` | No | Crea un usuario. Responde `201` con `{ access_token, token_type }`. `409` si el email ya existe. |
 | `POST` | `/auth/login` | No | Valida email y contraseña. Responde `{ access_token, token_type }`. `401` si son incorrectos. |
+| `POST` | `/auth/google` | No | Recibe `{ credential }` (ID token de Google Identity Services) y responde `{ access_token, token_type }`. `401` si el token es inválido o el email no está verificado; `503` si falta `GOOGLE_CLIENT_ID`; `409` si el email ya está vinculado a otra cuenta de Google. |
 | `GET` | `/auth/me` | Bearer | Devuelve `{ id, nombre, email }` del usuario del token. |
 | `POST` | `/contactos` | Bearer | Crea un contacto asociado al usuario. |
 | `GET` | `/contactos` | Bearer | Lista los contactos del usuario. Acepta `?nombre=` para buscar por coincidencia parcial. |
@@ -169,7 +171,16 @@ Solo nombres (los valores no se versionan):
 | `DATABASE_URL` | backend | Conexión a PostgreSQL (app y migraciones de Alembic). |
 | `JWT_SECRET` | backend | Clave con la que se firman y validan los tokens. Mínimo 32 caracteres; el backend no arranca si falta o es más corta. |
 | `CORS_ORIGINS` | backend | Orígenes permitidos por CORS, separados por coma. |
+| `GOOGLE_CLIENT_ID` | backend | Client ID web de Google Cloud con el que se valida la audiencia de los ID tokens de Google. Si falta, `/auth/google` responde `503`. |
 | `VITE_API_URL` | frontend | URL base de la API que consume el frontend. |
+| `VITE_GOOGLE_CLIENT_ID` | frontend | Client ID web de Google Cloud para renderizar "Continuar con Google". Si falta, el botón no se muestra. |
+
+### Configurar el login con Google
+
+1. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials), creá un *OAuth 2.0 Client ID* de tipo **Aplicación web**.
+2. En **Orígenes de JavaScript autorizados**, agregá `http://localhost:5173` y la URL pública del frontend en Vercel (por ejemplo `https://agenda-app-chi-bice.vercel.app`). No hace falta configurar URI de redireccionamiento: Google Identity Services devuelve el ID token en la página.
+3. Cargá el mismo Client ID como `GOOGLE_CLIENT_ID` en Render (backend) y `VITE_GOOGLE_CLIENT_ID` en Vercel (frontend).
+4. En local, cargá `VITE_GOOGLE_CLIENT_ID` en `frontend/.env.local` y `GOOGLE_CLIENT_ID` en `backend/.env`.
 
 ## 🗺️ Roadmap
 
