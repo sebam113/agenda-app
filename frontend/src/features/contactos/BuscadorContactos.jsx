@@ -1,38 +1,60 @@
 import { useState, useEffect } from 'react'
 import { buscarContactos, eliminarContacto } from './contactosApi'
 
-function BuscadorContactos({ alEditar, version }) {
+function BuscadorContactos({ alEditar, alEliminar, version }) {
   const [nombre, setNombre] = useState('')
+  const [consulta, setConsulta] = useState({ filtro: '', orden: 0 })
   const [contactos, setContactos] = useState([])
-  const [cargando, setCargando] = useState(false)
-
-  async function cargarContactos(filtro) {
-    setCargando(true)
-    try {
-      const datos = await buscarContactos(filtro)
-      setContactos(datos)
-    } catch (error) {
-      setContactos([])
-    } finally {
-      setCargando(false)
-    }
-  }
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    cargarContactos(nombre)
-  }, [version])
+    let cancelado = false
+    async function cargar() {
+      try {
+        const datos = await buscarContactos(consulta.filtro)
+        if (!cancelado) {
+          setContactos(datos)
+          setError('')
+        }
+      } catch (err) {
+        if (!cancelado) {
+          setContactos([])
+          setError(err?.message || 'No se pudieron buscar los contactos')
+        }
+      } finally {
+        if (!cancelado) {
+          setCargando(false)
+        }
+      }
+    }
+    cargar()
+    return () => {
+      cancelado = true
+    }
+  }, [consulta, version])
 
   function manejarBusqueda(evento) {
     evento.preventDefault()
-    cargarContactos(nombre)
+    setCargando(true)
+    setError('')
+    setConsulta((actual) => ({ filtro: nombre.trim(), orden: actual.orden + 1 }))
   }
 
-  async function manejarEliminar(id) {
+  async function manejarEliminar(contacto) {
+    const confirmado = window.confirm(
+      `¿Borrar a ${contacto.nombre}? Esta acción no se puede deshacer.`,
+    )
+    if (!confirmado) {
+      return
+    }
+    setError('')
     try {
-      await eliminarContacto(id)
-      cargarContactos(nombre)
-    } catch (error) {
-      alert('No se pudo eliminar el contacto')
+      await eliminarContacto(contacto.id)
+      setCargando(true)
+      alEliminar(contacto.id)
+    } catch (err) {
+      setError(err?.message || 'No se pudo eliminar el contacto')
     }
   }
 
@@ -55,7 +77,17 @@ function BuscadorContactos({ alEditar, version }) {
         <button type="submit">Buscar</button>
       </form>
 
+      {error && (
+        <p className="mensaje mensaje-error" role="alert">
+          {error}
+        </p>
+      )}
+
       {cargando && <p>Cargando...</p>}
+
+      {!cargando && !error && contactos.length === 0 && (
+        <p>No se encontraron contactos.</p>
+      )}
 
       <ul>
         {contactos.map((contacto) => (
@@ -63,7 +95,7 @@ function BuscadorContactos({ alEditar, version }) {
             <strong>{contacto.nombre}</strong> — {contacto.email}
             {contacto.telefono && ` — ${contacto.telefono}`}
             <button onClick={() => manejarEditar(contacto)}>Editar</button>
-            <button onClick={() => manejarEliminar(contacto.id)}>Borrar</button>
+            <button onClick={() => manejarEliminar(contacto)}>Borrar</button>
           </li>
         ))}
       </ul>

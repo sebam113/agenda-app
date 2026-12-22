@@ -1,26 +1,44 @@
-import { obtenerToken, cerrarSesion } from '../auth/authApi'
+import {
+  obtenerToken,
+  cerrarSesion,
+  guardarAvisoSesion,
+} from '../auth/authApi'
+import {
+  MENSAJE_SIN_CONEXION,
+  leerCuerpo,
+  mensajeDeRespuesta,
+} from '../../lib/erroresApi'
 
 const API_URL = import.meta.env.VITE_API_URL
+const MENSAJE_SESION_VENCIDA = 'La sesión venció. Volvé a iniciar sesión.'
 
 async function pedir(ruta, mensajeError, opciones = {}) {
-  const respuesta = await fetch(`${API_URL}${ruta}`, {
-    ...opciones,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${obtenerToken()}`,
-    },
-  })
+  let respuesta
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, {
+      ...opciones,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${obtenerToken()}`,
+      },
+    })
+  } catch {
+    throw new Error(MENSAJE_SIN_CONEXION)
+  }
 
   // Token vencido o inválido: se cierra la sesión y se recarga la página
   if (respuesta.status === 401) {
     cerrarSesion()
+    guardarAvisoSesion(MENSAJE_SESION_VENCIDA)
     window.location.reload()
+    throw new Error(MENSAJE_SESION_VENCIDA)
   }
 
+  const cuerpo = await leerCuerpo(respuesta)
   if (!respuesta.ok) {
-    throw new Error(mensajeError)
+    throw new Error(mensajeDeRespuesta(respuesta, cuerpo, mensajeError))
   }
-  return respuesta.json()
+  return cuerpo
 }
 
 export function crearContacto(contacto) {

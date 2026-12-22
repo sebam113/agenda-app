@@ -1,5 +1,10 @@
-import { useState } from 'react'
-import { iniciarSesion, registrarse } from './authApi'
+import { useState, useEffect } from 'react'
+import {
+  iniciarSesion,
+  registrarse,
+  leerAvisoSesion,
+  limpiarAvisoSesion,
+} from './authApi'
 import './FormularioAuth.css'
 
 function FormularioAuth({ alEntrar }) {
@@ -7,8 +12,12 @@ function FormularioAuth({ alEntrar }) {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(leerAvisoSesion)
   const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    limpiarAvisoSesion()
+  }, [])
 
   const manejarEnvio = async (e) => {
     e.preventDefault()
