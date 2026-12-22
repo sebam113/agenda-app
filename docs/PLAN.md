@@ -36,9 +36,9 @@ Checklist de etapas para evolucionar Agenda-App. Una tarea por vez, cada una en 
 
 ## Etapa 5 — Higiene del proyecto
 
-- [ ] `npm audit fix`.
-- [ ] Agregar `.env.example`.
-- [ ] Revisar que Render no use `--reload`.
+- [x] `npm audit fix`.
+- [x] Agregar `.env.example`.
+- [x] Revisar que Render no use `--reload`.
 
 ## Etapa 6 — Nuevas funcionalidades
 

@@ -139,11 +139,11 @@ Requisitos: Docker instalado.
 git clone https://github.com/sebam113/agenda-app.git
 cd agenda-app
 
-# 2. Crear backend/.env con las variables de entorno del backend
-#    (DATABASE_URL, JWT_SECRET y CORS_ORIGINS=http://localhost:5173; ver la sección de variables más abajo)
+# 2. Crear backend/.env a partir del ejemplo y completar los valores
+cp backend/.env.example backend/.env
 
-# 3. Crear frontend/.env.local con VITE_API_URL apuntando a la API local
-#    (por ejemplo, http://localhost:8000)
+# 3. Crear frontend/.env.local a partir del ejemplo
+cp frontend/.env.example frontend/.env.local
 
 # 4. Levantar backend y frontend
 docker compose up
@@ -158,7 +158,9 @@ Queda disponible:
 - Backend en `http://localhost:8000` (Swagger en `http://localhost:8000/docs`)
 - Frontend en `http://localhost:5173`
 
-`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo; en ese entorno local el backend corre con recarga automática (`--reload`). La imagen (`backend/Dockerfile`) no usa `--reload`, que es solo para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+
+Despliegue en Render: el backend debe ejecutarse sin `--reload`. Si el servicio usa el `Dockerfile`, ya está cubierto; si en su lugar tiene un *Start Command* manual, verificá que sea `uvicorn main:app --host 0.0.0.0 --port $PORT` (sin `--reload`).
 
 ## 🔑 Variables de entorno
 
