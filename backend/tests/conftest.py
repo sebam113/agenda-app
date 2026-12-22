@@ -58,7 +58,9 @@ def migrar_base():
 def base_limpia(migrar_base):
     """Deja las tablas de negocio vacías antes de cada test."""
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE contactos, usuarios RESTART IDENTITY CASCADE"))
+        conn.execute(
+            text("TRUNCATE password_reset_tokens, contactos, usuarios RESTART IDENTITY CASCADE")
+        )
     yield
 
 

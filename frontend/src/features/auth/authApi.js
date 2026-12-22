@@ -35,7 +35,7 @@ export function limpiarAvisoSesion() {
   }
 }
 
-async function pedirToken(ruta, datos) {
+async function pedir(ruta, datos) {
   let respuesta
   try {
     respuesta = await fetch(`${API_URL}/auth/${ruta}`, {
@@ -53,10 +53,16 @@ async function pedirToken(ruta, datos) {
       mensajeDeRespuesta(respuesta, cuerpo, 'Revisá los datos ingresados'),
     )
   }
+  return cuerpo
+}
 
+async function pedirToken(ruta, datos) {
+  const cuerpo = await pedir(ruta, datos)
   localStorage.setItem(CLAVE, cuerpo.access_token)
 }
 
 export const iniciarSesion = (email, password) => pedirToken('login', { email, password })
 export const registrarse = (nombre, email, password) => pedirToken('registro', { nombre, email, password })
 export const iniciarSesionGoogle = (credential) => pedirToken('google', { credential })
+export const recuperarPassword = (email) => pedir('recuperar', { email })
+export const restablecerPassword = (token, password) => pedir('restablecer', { token, password })

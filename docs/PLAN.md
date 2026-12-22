@@ -44,4 +44,4 @@ Checklist de etapas para evolucionar Agenda-App. Una tarea por vez, cada una en 
 
 - [x] Orden y paginación de contactos.
 - [x] Login con Google (OAuth).
-- [ ] Recuperación de cuenta por email.
+- [x] Recuperación de cuenta por email.

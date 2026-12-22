@@ -47,8 +47,13 @@ def verificar_password(password: str, password_hash: str) -> bool:
 
 
 def crear_token(usuario_id: int) -> str:
-    vence = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_MINUTOS)
-    return jwt.encode({"sub": str(usuario_id), "exp": vence}, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    ahora = datetime.now(timezone.utc)
+    vence = ahora + timedelta(minutes=TOKEN_MINUTOS)
+    return jwt.encode(
+        {"sub": str(usuario_id), "exp": vence, "iat": ahora.timestamp()},
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
 
 
 def get_current_user(
@@ -64,4 +69,8 @@ def get_current_user(
     usuario = db.get(models.Usuario, usuario_id)
     if usuario is None:
         raise error
+    if usuario.password_changed_at is not None:
+        emitido = datos.get("iat")
+        if not isinstance(emitido, (int, float)) or emitido < usuario.password_changed_at.timestamp():
+            raise error
     return usuario

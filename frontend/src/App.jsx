@@ -4,12 +4,20 @@ import Sobre from './components/Sobre'
 import FormularioContacto from './features/contactos/FormularioContacto'
 import BuscadorContactos from './features/contactos/BuscadorContactos'
 import FormularioAuth from './features/auth/FormularioAuth'
+import FormularioRestablecer from './features/auth/FormularioRestablecer'
 import { obtenerToken, cerrarSesion } from './features/auth/authApi'
+
+function leerTokenRestablecer() {
+  const params = new URLSearchParams(window.location.search)
+  return params.get('restablecer')
+}
 
 const MENSAJE_VACIO = { texto: '', tipo: '' }
 
 function App() {
   const [haySesion, setHaySesion] = useState(Boolean(obtenerToken()))
+  const [tokenRestablecer, setTokenRestablecer] = useState(leerTokenRestablecer)
+  const [avisoAuth, setAvisoAuth] = useState('')
   const [contactoEnEdicion, setContactoEnEdicion] = useState(null)
   const [version, setVersion] = useState(0)
   const [mensajeContacto, setMensajeContacto] = useState(MENSAJE_VACIO)
@@ -45,11 +53,21 @@ function App() {
     setHaySesion(false)
   }
 
+  function manejarRestablecida() {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('restablecer')
+    window.history.replaceState(null, '', url.toString())
+    setTokenRestablecer(null)
+    setAvisoAuth('Contraseña actualizada. Ya podés iniciar sesión')
+  }
+
   return (
     <>
       <Hero />
       <Sobre />
-      {haySesion ? (
+      {tokenRestablecer ? (
+        <FormularioRestablecer token={tokenRestablecer} alRestablecer={manejarRestablecida} />
+      ) : haySesion ? (
         <>
           <button onClick={manejarSalida}>Cerrar sesión</button>
           <FormularioContacto
@@ -67,7 +85,7 @@ function App() {
           />
         </>
       ) : (
-        <FormularioAuth alEntrar={() => setHaySesion(true)} />
+        <FormularioAuth alEntrar={() => setHaySesion(true)} aviso={avisoAuth} />
       )}
     </>
   )

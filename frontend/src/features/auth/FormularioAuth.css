@@ -63,6 +63,16 @@
   color: #b91c1c;
 }
 
+.auth-form .auth-aviso {
+  margin: 0;
+  padding: 10px 12px;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #34d399;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
 .auth-form .google-login {
   display: flex;
   flex-direction: column;
@@ -70,4 +80,8 @@
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid #e5e7eb;
+}
+
+.auth-form .google-login[hidden] {
+  display: none;
 }

@@ -18,6 +18,7 @@ Autenticación:
 
 - Registro de usuario con nombre, email y contraseña (`POST /auth/registro`). Devuelve un token.
 - Login con email y contraseña (`POST /auth/login`). Devuelve un token.
+- Recuperación de contraseña por email (`POST /auth/recuperar` y `POST /auth/restablecer`): envía un enlace de un solo uso que vence en 30 minutos. Al cambiar la contraseña se invalidan los tokens JWT emitidos antes.
 - Login con Google (`POST /auth/google`): valida el ID token de Google Identity Services y devuelve un JWT propio. Si el email de Google ya tiene una cuenta local y está verificado, la vincula; si no existe, crea el usuario sin contraseña.
 - Cierre de sesión en el frontend (se descarta el token guardado en el navegador).
 - Consulta del usuario autenticado (`GET /auth/me`).
@@ -40,6 +41,8 @@ Cada usuario solo puede ver, editar y borrar sus propios contactos: las consulta
 | --- | --- | --- | --- |
 | `POST` | `/auth/registro` | No | Crea un usuario. Responde `201` con `{ access_token, token_type }`. `409` si el email ya existe. |
 | `POST` | `/auth/login` | No | Valida email y contraseña. Responde `{ access_token, token_type }`. `401` si son incorrectos. |
+| `POST` | `/auth/recuperar` | No | Recibe `{ email }` y responde siempre `202` con un mensaje genérico. Si la cuenta tiene contraseña, envía al email un enlace a `/?restablecer=<token>` válido 30 minutos e invalida enlaces anteriores. Límite: 3 solicitudes por email cada 15 minutos (`429` con `Retry-After`). |
+| `POST` | `/auth/restablecer` | No | Recibe `{ token, password }`. Valida que el enlace exista, no esté vencido ni usado; guarda la nueva contraseña y responde `200`. `400` si el enlace es inválido o venció; `422` si la contraseña no cumple los requisitos. |
 | `POST` | `/auth/google` | No | Recibe `{ credential }` (ID token de Google Identity Services) y responde `{ access_token, token_type }`. `401` si el token es inválido o el email no está verificado; `503` si falta `GOOGLE_CLIENT_ID`; `409` si el email ya está vinculado a otra cuenta de Google. |
 | `GET` | `/auth/me` | Bearer | Devuelve `{ id, nombre, email }` del usuario del token. |
 | `POST` | `/contactos` | Bearer | Crea un contacto asociado al usuario. |
@@ -54,6 +57,8 @@ Notas:
 - `404` cuando el contacto no existe o pertenece a otro usuario.
 - La documentación interactiva (Swagger) está en `/docs`.
 - `/auth/login` limita a 5 intentos fallidos por email en una ventana de 15 minutos; superado el límite responde `429` con el header `Retry-After`.
+- `/auth/recuperar` no revela si el email está registrado ni si corresponde a una cuenta solo-Google, y el token se guarda hasheado (SHA-256) en la tabla `password_reset_tokens`.
+- Si el envío del email falla, el endpoint responde igual y el error queda en los logs del servidor.
 
 ## 🔐 Seguridad
 
@@ -175,7 +180,16 @@ Solo nombres (los valores no se versionan):
 | `CORS_ORIGINS` | backend | Orígenes permitidos por CORS, separados por coma. |
 | `GOOGLE_CLIENT_ID` | backend | Client ID web de Google Cloud con el que se valida la audiencia de los ID tokens de Google. Si falta, `/auth/google` responde `503`. |
 | `VITE_API_URL` | frontend | URL base de la API que consume el frontend. |
+| `RESEND_API_KEY` | backend | API key de [Resend](https://resend.com) para enviar el email de recuperación. Si falta, no se envían emails. |
+| `EMAIL_FROM` | backend | Remitente verificado en Resend (por ejemplo `Agenda <no-reply@tudominio.com>`). |
+| `FRONTEND_URL` | backend | URL pública del frontend para armar el enlace `/?restablecer=<token>`. Por defecto `http://localhost:5173`. |
 | `VITE_GOOGLE_CLIENT_ID` | frontend | Client ID web de Google Cloud para renderizar "Continuar con Google". Si falta, el botón no se muestra. |
+
+### Configurar la recuperación de contraseña
+
+1. Creá una cuenta en [Resend](https://resend.com), verificá un dominio y generá una API key.
+2. Cargá `RESEND_API_KEY`, `EMAIL_FROM` y `FRONTEND_URL` (la URL de Vercel) en Render.
+3. La migración `4f2a9c7b1e6d` crea `password_reset_tokens` y agrega `usuarios.password_changed_at`; corré `alembic upgrade head` una sola vez contra cada base.
 
 ### Configurar el login con Google
 

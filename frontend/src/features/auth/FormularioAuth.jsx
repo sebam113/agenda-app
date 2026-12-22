@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   iniciarSesion,
   iniciarSesionGoogle,
+  recuperarPassword,
   registrarse,
   leerAvisoSesion,
   limpiarAvisoSesion,
@@ -10,16 +11,19 @@ import './FormularioAuth.css'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
-function FormularioAuth({ alEntrar }) {
-  const [esRegistro, setEsRegistro] = useState(false)
+function FormularioAuth({ alEntrar, aviso = '' }) {
+  const [modo, setModo] = useState('login')
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(leerAvisoSesion)
+  const [mensaje, setMensaje] = useState(aviso)
   const [enviando, setEnviando] = useState(false)
   const [errorGoogle, setErrorGoogle] = useState('')
   const botonGoogle = useRef(null)
   const alEntrarRef = useRef(alEntrar)
+  const esRegistro = modo === 'registro'
+  const esRecuperar = modo === 'recuperar'
 
   useEffect(() => {
     alEntrarRef.current = alEntrar
@@ -36,6 +40,7 @@ function FormularioAuth({ alEntrar }) {
         client_id: GOOGLE_CLIENT_ID,
         callback: async (respuesta) => {
           setError('')
+          setMensaje('')
           setErrorGoogle('')
           setEnviando(true)
           try {
@@ -74,8 +79,16 @@ function FormularioAuth({ alEntrar }) {
   const manejarEnvio = async (e) => {
     e.preventDefault()
     setError('')
+    setErrorGoogle('')
+    setMensaje('')
     setEnviando(true)
     try {
+      if (esRecuperar) {
+        const respuesta = await recuperarPassword(email)
+        setMensaje(respuesta.detail)
+        setEnviando(false)
+        return
+      }
       if (esRegistro) {
         await registrarse(nombre, email, password)
       } else {
@@ -88,14 +101,24 @@ function FormularioAuth({ alEntrar }) {
     }
   }
 
-  const cambiarModo = () => {
-    setEsRegistro(!esRegistro)
+  const cambiarModo = (nuevoModo) => {
+    setModo(nuevoModo)
     setError('')
+    setErrorGoogle('')
+    setMensaje('')
   }
 
   return (
     <form className="auth-form" onSubmit={manejarEnvio}>
-      <h2>{esRegistro ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
+      <h2>
+        {esRecuperar ? 'Recuperar contraseña' : esRegistro ? 'Crear cuenta' : 'Iniciar sesión'}
+      </h2>
+
+      {esRecuperar && (
+        <p>
+          Ingresá tu email y te enviamos un enlace para elegir una nueva contraseña.
+        </p>
+      )}
 
       <p className="aviso-demora">
         ⚠️ El servidor gratuito se duerme si no se usa. El primer ingreso puede tardar alrededor de un minuto.
@@ -105,26 +128,52 @@ function FormularioAuth({ alEntrar }) {
         <input placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
       )}
       <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <input
-        type="password"
-        placeholder="Contraseña"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        minLength={esRegistro ? 8 : undefined}
-        required
-      />
+      {!esRecuperar && (
+        <input
+          type="password"
+          placeholder="Contraseña"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          minLength={esRegistro ? 8 : undefined}
+          required
+        />
+      )}
 
+      {mensaje && <p className="auth-aviso" role="status">{mensaje}</p>}
       {error && <p className="auth-error" role="alert">{error}</p>}
 
       <button type="submit" disabled={enviando}>
-        {enviando ? 'Enviando...' : esRegistro ? 'Registrarme' : 'Entrar'}
-      </button>
-      <button type="button" className="boton-secundario" onClick={cambiarModo}>
-        {esRegistro ? 'Ya tengo cuenta' : 'Quiero registrarme'}
+        {enviando
+          ? 'Enviando...'
+          : esRecuperar
+            ? 'Enviar enlace'
+            : esRegistro
+              ? 'Registrarme'
+              : 'Entrar'}
       </button>
 
+      {!esRecuperar && (
+        <button type="button" className="boton-secundario" onClick={() => cambiarModo('recuperar')}>
+          ¿Olvidaste tu contraseña?
+        </button>
+      )}
+
+      {esRecuperar ? (
+        <button type="button" className="boton-secundario" onClick={() => cambiarModo('login')}>
+          Volver a iniciar sesión
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="boton-secundario"
+          onClick={() => cambiarModo(esRegistro ? 'login' : 'registro')}
+        >
+          {esRegistro ? 'Ya tengo cuenta' : 'Quiero registrarme'}
+        </button>
+      )}
+
       {GOOGLE_CLIENT_ID && (
-        <div className="google-login">
+        <div className="google-login" hidden={esRecuperar}>
           <div ref={botonGoogle} />
           {errorGoogle && (
             <p className="auth-error" role="alert">
