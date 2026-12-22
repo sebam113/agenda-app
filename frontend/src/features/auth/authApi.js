@@ -59,3 +59,4 @@ async function pedirToken(ruta, datos) {
 
 export const iniciarSesion = (email, password) => pedirToken('login', { email, password })
 export const registrarse = (nombre, email, password) => pedirToken('registro', { nombre, email, password })
+export const iniciarSesionGoogle = (credential) => pedirToken('google', { credential })
