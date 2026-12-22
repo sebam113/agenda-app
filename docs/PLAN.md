@@ -29,19 +29,19 @@ Checklist de etapas para evolucionar Agenda-App. Una tarea por vez, cada una en 
 
 ## Etapa 4 — UX del frontend y lint
 
-- [ ] Mostrar errores claros en el frontend.
-- [ ] Confirmar antes de borrar un contacto.
-- [ ] Poder cancelar la edición y mostrar el título "Editar contacto".
-- [ ] Corregir los errores de lint.
+- [x] Mostrar errores claros en el frontend.
+- [x] Confirmar antes de borrar un contacto.
+- [x] Poder cancelar la edición y mostrar el título "Editar contacto".
+- [x] Corregir los errores de lint.
 
 ## Etapa 5 — Higiene del proyecto
 
-- [ ] `npm audit fix`.
-- [ ] Agregar `.env.example`.
-- [ ] Revisar que Render no use `--reload`.
+- [x] `npm audit fix`.
+- [x] Agregar `.env.example`.
+- [x] Revisar que Render no use `--reload`.
 
 ## Etapa 6 — Nuevas funcionalidades
 
-- [ ] Orden y paginación de contactos.
-- [ ] Login con Google (OAuth).
+- [x] Orden y paginación de contactos.
+- [x] Login con Google (OAuth).
 - [x] Recuperación de cuenta por email.

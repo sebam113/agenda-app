@@ -30,15 +30,21 @@ def test_listar_y_buscar_por_nombre_parcial_sin_distinguir_mayusculas(
 
     todos = client.get("/contactos", headers=headers)
     assert todos.status_code == 200
-    assert [c["nombre"] for c in todos.json()] == ["Bruno Díaz", "Carla Gómez", "brunito"]
+    assert [c["nombre"] for c in todos.json()["items"]] == ["brunito", "Bruno Díaz", "Carla Gómez"]
 
     busqueda = client.get("/contactos", params={"nombre": "BRU"}, headers=headers)
     assert busqueda.status_code == 200
-    assert sorted(c["nombre"] for c in busqueda.json()) == ["Bruno Díaz", "brunito"]
+    assert sorted(c["nombre"] for c in busqueda.json()["items"]) == ["Bruno Díaz", "brunito"]
 
     sin_resultados = client.get("/contactos", params={"nombre": "zzz"}, headers=headers)
     assert sin_resultados.status_code == 200
-    assert sin_resultados.json() == []
+    assert sin_resultados.json() == {
+        "items": [],
+        "total": 0,
+        "pagina": 1,
+        "por_pagina": 20,
+        "total_paginas": 0,
+    }
 
 
 def test_put_reemplaza_todos_los_campos(client, registrarse, auth_headers):
@@ -87,7 +93,7 @@ def test_delete_elimina_el_contacto(client, registrarse, auth_headers):
     assert resp.status_code == 200
     assert resp.json() == {"mensaje": "Contacto eliminado"}
 
-    assert client.get("/contactos", headers=headers).json() == []
+    assert client.get("/contactos", headers=headers).json()["items"] == []
     assert client.delete(f"/contactos/{creado['id']}", headers=headers).status_code == 404
 
 
@@ -113,4 +119,4 @@ def test_contactos_sin_token_rechazados(client, registrarse, auth_headers):
     assert client.delete(f"/contactos/{creado['id']}").status_code in (401, 403)
 
     # El contacto de prueba sigue existiendo
-    assert client.get("/contactos", headers=auth_headers(token)).json()[0]["id"] == creado["id"]
+    assert client.get("/contactos", headers=auth_headers(token)).json()["items"][0]["id"] == creado["id"]

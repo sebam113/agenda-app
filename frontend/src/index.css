@@ -114,6 +114,29 @@ section {
   background: var(--accent-hover);
 }
 
+.formulario-contacto .boton-secundario {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.formulario-contacto .boton-secundario:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.mensaje {
+  margin: 0.8rem 0;
+}
+
+.mensaje-error {
+  color: #ff8a8a;
+}
+
+.mensaje-exito {
+  color: #8ae6a8;
+}
+
 /* Buscador */
 .buscador-contactos form {
   display: flex;

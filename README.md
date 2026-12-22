@@ -19,6 +19,7 @@ Autenticación:
 - Registro de usuario con nombre, email y contraseña (`POST /auth/registro`). Devuelve un token.
 - Login con email y contraseña (`POST /auth/login`). Devuelve un token.
 - Recuperación de contraseña por email (`POST /auth/recuperar` y `POST /auth/restablecer`): envía un enlace de un solo uso que vence en 30 minutos. Al cambiar la contraseña se invalidan los tokens JWT emitidos antes.
+- Login con Google (`POST /auth/google`): valida el ID token de Google Identity Services y devuelve un JWT propio. Si el email de Google ya tiene una cuenta local y está verificado, la vincula; si no existe, crea el usuario sin contraseña.
 - Cierre de sesión en el frontend (se descarta el token guardado en el navegador).
 - Consulta del usuario autenticado (`GET /auth/me`).
 - Contraseñas hasheadas con bcrypt (nunca se guardan en texto plano).
@@ -27,7 +28,7 @@ Autenticación:
 Contactos (siempre acotados al usuario autenticado):
 
 - Crear contacto (`POST /contactos`).
-- Listar y buscar contactos por nombre (`GET /contactos?nombre=`).
+- Listar, buscar, ordenar y paginar contactos (`GET /contactos`). Acepta `?nombre=`, `?orden=nombre|email|reciente`, `?direccion=asc|desc`, `?pagina=` y `?por_pagina=` (1 a 100, por defecto 20).
 - Actualizar contacto completo (`PUT /contactos/{id}`).
 - Actualizar contacto parcial (`PATCH /contactos/{id}`).
 - Eliminar contacto (`DELETE /contactos/{id}`).
@@ -42,9 +43,10 @@ Cada usuario solo puede ver, editar y borrar sus propios contactos: las consulta
 | `POST` | `/auth/login` | No | Valida email y contraseña. Responde `{ access_token, token_type }`. `401` si son incorrectos. |
 | `POST` | `/auth/recuperar` | No | Recibe `{ email }` y responde siempre `202` con un mensaje genérico. Si la cuenta tiene contraseña, envía al email un enlace a `/?restablecer=<token>` válido 30 minutos e invalida enlaces anteriores. Límite: 3 solicitudes por email cada 15 minutos (`429` con `Retry-After`). |
 | `POST` | `/auth/restablecer` | No | Recibe `{ token, password }`. Valida que el enlace exista, no esté vencido ni usado; guarda la nueva contraseña y responde `200`. `400` si el enlace es inválido o venció; `422` si la contraseña no cumple los requisitos. |
+| `POST` | `/auth/google` | No | Recibe `{ credential }` (ID token de Google Identity Services) y responde `{ access_token, token_type }`. `401` si el token es inválido o el email no está verificado; `503` si falta `GOOGLE_CLIENT_ID`; `409` si el email ya está vinculado a otra cuenta de Google. |
 | `GET` | `/auth/me` | Bearer | Devuelve `{ id, nombre, email }` del usuario del token. |
 | `POST` | `/contactos` | Bearer | Crea un contacto asociado al usuario. |
-| `GET` | `/contactos` | Bearer | Lista los contactos del usuario. Acepta `?nombre=` para buscar por coincidencia parcial. |
+| `GET` | `/contactos` | Bearer | Lista los contactos del usuario en un envelope paginado `{ items, total, pagina, por_pagina, total_paginas }`. Acepta `?nombre=` (coincidencia parcial), `?orden=nombre\|email\|reciente`, `?direccion=asc\|desc`, `?pagina=` y `?por_pagina=` (1–100, por defecto 20). |
 | `PUT` | `/contactos/{id}` | Bearer | Reemplaza todos los campos del contacto (`nombre`, `email`, `telefono`, `nota`). |
 | `PATCH` | `/contactos/{id}` | Bearer | Modifica solo los campos enviados. |
 | `DELETE` | `/contactos/{id}` | Bearer | Elimina el contacto. Responde `{ "mensaje": "Contacto eliminado" }`. |
@@ -144,11 +146,11 @@ Requisitos: Docker instalado.
 git clone https://github.com/sebam113/agenda-app.git
 cd agenda-app
 
-# 2. Crear backend/.env con las variables de entorno del backend
-#    (DATABASE_URL, JWT_SECRET y CORS_ORIGINS=http://localhost:5173; ver la sección de variables más abajo)
+# 2. Crear backend/.env a partir del ejemplo y completar los valores
+cp backend/.env.example backend/.env
 
-# 3. Crear frontend/.env.local con VITE_API_URL apuntando a la API local
-#    (por ejemplo, http://localhost:8000)
+# 3. Crear frontend/.env.local a partir del ejemplo
+cp frontend/.env.example frontend/.env.local
 
 # 4. Levantar backend y frontend
 docker compose up
@@ -163,7 +165,9 @@ Queda disponible:
 - Backend en `http://localhost:8000` (Swagger en `http://localhost:8000/docs`)
 - Frontend en `http://localhost:5173`
 
-`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+`docker-compose.yml` pasa `backend/.env` al contenedor del backend y monta ambos proyectos como volúmenes para desarrollo; en ese entorno local el backend corre con recarga automática (`--reload`). La imagen (`backend/Dockerfile`) no usa `--reload`, que es solo para desarrollo. El origen del frontend local (`http://localhost:5173`) tiene que estar incluido en `CORS_ORIGINS` para que el navegador pueda llamar a la API.
+
+Despliegue en Render: el backend debe ejecutarse sin `--reload`. Si el servicio usa el `Dockerfile`, ya está cubierto; si en su lugar tiene un *Start Command* manual, verificá que sea `uvicorn main:app --host 0.0.0.0 --port $PORT` (sin `--reload`).
 
 ## 🔑 Variables de entorno
 
@@ -174,16 +178,25 @@ Solo nombres (los valores no se versionan):
 | `DATABASE_URL` | backend | Conexión a PostgreSQL (app y migraciones de Alembic). |
 | `JWT_SECRET` | backend | Clave con la que se firman y validan los tokens. Mínimo 32 caracteres; el backend no arranca si falta o es más corta. |
 | `CORS_ORIGINS` | backend | Orígenes permitidos por CORS, separados por coma. |
+| `GOOGLE_CLIENT_ID` | backend | Client ID web de Google Cloud con el que se valida la audiencia de los ID tokens de Google. Si falta, `/auth/google` responde `503`. |
 | `VITE_API_URL` | frontend | URL base de la API que consume el frontend. |
 | `RESEND_API_KEY` | backend | API key de [Resend](https://resend.com) para enviar el email de recuperación. Si falta, no se envían emails. |
 | `EMAIL_FROM` | backend | Remitente verificado en Resend (por ejemplo `Agenda <no-reply@tudominio.com>`). |
 | `FRONTEND_URL` | backend | URL pública del frontend para armar el enlace `/?restablecer=<token>`. Por defecto `http://localhost:5173`. |
+| `VITE_GOOGLE_CLIENT_ID` | frontend | Client ID web de Google Cloud para renderizar "Continuar con Google". Si falta, el botón no se muestra. |
 
 ### Configurar la recuperación de contraseña
 
 1. Creá una cuenta en [Resend](https://resend.com), verificá un dominio y generá una API key.
 2. Cargá `RESEND_API_KEY`, `EMAIL_FROM` y `FRONTEND_URL` (la URL de Vercel) en Render.
 3. La migración `4f2a9c7b1e6d` crea `password_reset_tokens` y agrega `usuarios.password_changed_at`; corré `alembic upgrade head` una sola vez contra cada base.
+
+### Configurar el login con Google
+
+1. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials), creá un *OAuth 2.0 Client ID* de tipo **Aplicación web**.
+2. En **Orígenes de JavaScript autorizados**, agregá `http://localhost:5173` y la URL pública del frontend en Vercel (por ejemplo `https://agenda-app-chi-bice.vercel.app`). No hace falta configurar URI de redireccionamiento: Google Identity Services devuelve el ID token en la página.
+3. Cargá el mismo Client ID como `GOOGLE_CLIENT_ID` en Render (backend) y `VITE_GOOGLE_CLIENT_ID` en Vercel (frontend).
+4. En local, cargá `VITE_GOOGLE_CLIENT_ID` en `frontend/.env.local` y `GOOGLE_CLIENT_ID` en `backend/.env`.
 
 ## 🗺️ Roadmap
 

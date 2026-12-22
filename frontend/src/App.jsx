@@ -12,21 +12,44 @@ function leerTokenRestablecer() {
   return params.get('restablecer')
 }
 
+const MENSAJE_VACIO = { texto: '', tipo: '' }
+
 function App() {
   const [haySesion, setHaySesion] = useState(Boolean(obtenerToken()))
   const [tokenRestablecer, setTokenRestablecer] = useState(leerTokenRestablecer)
   const [avisoAuth, setAvisoAuth] = useState('')
   const [contactoEnEdicion, setContactoEnEdicion] = useState(null)
   const [version, setVersion] = useState(0)
+  const [mensajeContacto, setMensajeContacto] = useState(MENSAJE_VACIO)
 
-  function manejarGuardado() {
-    setVersion(version + 1)
+  function manejarGuardado(mensaje) {
+    setVersion((actual) => actual + 1)
+    setContactoEnEdicion(null)
+    if (mensaje) {
+      setMensajeContacto(mensaje)
+    }
+  }
+
+  function manejarEliminado(id) {
+    setVersion((actual) => actual + 1)
+    setContactoEnEdicion((actual) => (actual?.id === id ? null : actual))
+    setMensajeContacto(MENSAJE_VACIO)
+  }
+
+  function manejarEdicion(contacto) {
+    setMensajeContacto(MENSAJE_VACIO)
+    setContactoEnEdicion(contacto)
+  }
+
+  function manejarCancelar() {
+    setMensajeContacto(MENSAJE_VACIO)
     setContactoEnEdicion(null)
   }
 
   function manejarSalida() {
     cerrarSesion()
     setContactoEnEdicion(null)
+    setMensajeContacto(MENSAJE_VACIO)
     setHaySesion(false)
   }
 
@@ -48,10 +71,18 @@ function App() {
         <>
           <button onClick={manejarSalida}>Cerrar sesión</button>
           <FormularioContacto
+            key={contactoEnEdicion ? `edicion-${contactoEnEdicion.id}` : 'nuevo'}
             contactoEnEdicion={contactoEnEdicion}
             alGuardar={manejarGuardado}
+            alCancelar={manejarCancelar}
+            alCambiarMensaje={setMensajeContacto}
+            mensaje={mensajeContacto}
           />
-          <BuscadorContactos alEditar={setContactoEnEdicion} version={version} />
+          <BuscadorContactos
+            alEditar={manejarEdicion}
+            alEliminar={manejarEliminado}
+            version={version}
+          />
         </>
       ) : (
         <FormularioAuth alEntrar={() => setHaySesion(true)} aviso={avisoAuth} />

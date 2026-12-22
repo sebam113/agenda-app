@@ -1,21 +1,85 @@
-import { useState } from 'react'
-import { iniciarSesion, recuperarPassword, registrarse } from './authApi'
+import { useEffect, useRef, useState } from 'react'
+import {
+  iniciarSesion,
+  iniciarSesionGoogle,
+  recuperarPassword,
+  registrarse,
+  leerAvisoSesion,
+  limpiarAvisoSesion,
+} from './authApi'
 import './FormularioAuth.css'
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 function FormularioAuth({ alEntrar, aviso = '' }) {
   const [modo, setModo] = useState('login')
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(leerAvisoSesion)
   const [mensaje, setMensaje] = useState(aviso)
   const [enviando, setEnviando] = useState(false)
+  const [errorGoogle, setErrorGoogle] = useState('')
+  const botonGoogle = useRef(null)
+  const alEntrarRef = useRef(alEntrar)
   const esRegistro = modo === 'registro'
   const esRecuperar = modo === 'recuperar'
+
+  useEffect(() => {
+    alEntrarRef.current = alEntrar
+  })
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return
+    let cancelado = false
+    const script = document.getElementById('google-gsi')
+
+    const montarBoton = () => {
+      if (cancelado || !botonGoogle.current || !window.google?.accounts?.id) return
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (respuesta) => {
+          setError('')
+          setMensaje('')
+          setErrorGoogle('')
+          setEnviando(true)
+          try {
+            await iniciarSesionGoogle(respuesta.credential)
+            alEntrarRef.current()
+          } catch (err) {
+            setErrorGoogle(err.message)
+            setEnviando(false)
+          }
+        },
+      })
+      window.google.accounts.id.renderButton(botonGoogle.current, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+      })
+    }
+
+    if (window.google?.accounts?.id) {
+      montarBoton()
+    } else if (script) {
+      script.addEventListener('load', montarBoton)
+      if (script.dataset.loaded === 'true') montarBoton()
+    }
+
+    return () => {
+      cancelado = true
+      script?.removeEventListener('load', montarBoton)
+    }
+  }, [])
+
+  useEffect(() => {
+    limpiarAvisoSesion()
+  }, [])
 
   const manejarEnvio = async (e) => {
     e.preventDefault()
     setError('')
+    setErrorGoogle('')
     setMensaje('')
     setEnviando(true)
     try {
@@ -40,6 +104,7 @@ function FormularioAuth({ alEntrar, aviso = '' }) {
   const cambiarModo = (nuevoModo) => {
     setModo(nuevoModo)
     setError('')
+    setErrorGoogle('')
     setMensaje('')
   }
 
@@ -105,6 +170,17 @@ function FormularioAuth({ alEntrar, aviso = '' }) {
         >
           {esRegistro ? 'Ya tengo cuenta' : 'Quiero registrarme'}
         </button>
+      )}
+
+      {GOOGLE_CLIENT_ID && (
+        <div className="google-login" hidden={esRecuperar}>
+          <div ref={botonGoogle} />
+          {errorGoogle && (
+            <p className="auth-error" role="alert">
+              {errorGoogle}
+            </p>
+          )}
+        </div>
       )}
     </form>
   )

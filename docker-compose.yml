@@ -1,4 +1,4 @@
-﻿services:
+services:
   backend:
     build: ./backend
     ports:
@@ -7,6 +7,8 @@
       - ./backend/.env
     volumes:
       - ./backend:/app
+    # Recarga automática solo en desarrollo local; la imagen no la usa.
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
   frontend:
     build: ./frontend
