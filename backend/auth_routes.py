@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import email_sender
@@ -69,7 +70,11 @@ def registro(datos: RegistroIn, db: Session = Depends(get_db)):
         password_hash=hashear_password(datos.password),
     )
     db.add(usuario)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Ese email ya está registrado")
     db.refresh(usuario)
     return TokenOut(access_token=crear_token(usuario.id))
 

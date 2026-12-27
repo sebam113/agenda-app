@@ -1,5 +1,12 @@
 """Tests de registro, login y /auth/me."""
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi.testclient import TestClient
+
+import auth_routes
 from conftest import PASSWORD_VALIDO
+from main import app
 
 
 def test_registro_valido_devuelve_token(client):
@@ -29,6 +36,31 @@ def test_registro_normaliza_email_y_detecta_duplicado_por_variantes(client):
             json={**datos, "email": variante},
         )
         assert resp.status_code == 409, variante
+
+
+def test_registro_concurrente_con_mismo_email_no_da_500(monkeypatch):
+    barrera = threading.Barrier(2, timeout=5)
+    hashear_original = auth_routes.hashear_password
+
+    def hashear_coordinado(password):
+        barrera.wait()
+        return hashear_original(password)
+
+    monkeypatch.setattr(auth_routes, "hashear_password", hashear_coordinado)
+    datos = {
+        "nombre": "Carrera",
+        "email": "carrera@example.com",
+        "password": PASSWORD_VALIDO,
+    }
+
+    def registrar():
+        with TestClient(app, raise_server_exceptions=False) as c:
+            return c.post("/auth/registro", json=datos).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        estados = sorted(pool.map(lambda _: registrar(), range(2)))
+
+    assert estados == [201, 409]
 
 
 def test_login_correcto_devuelve_token_utilizable(client, registrarse, auth_headers):
